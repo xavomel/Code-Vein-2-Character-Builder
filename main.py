@@ -2,7 +2,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 import builder_ui
 from math import floor, ceil
 from game_data_classes import *
-from utility import open_json
+from utility import open_json, REGALIA_ATTR_BONUS, REGALIA_ATTR_MAX_35
 
 
 
@@ -875,6 +875,7 @@ class Builder:
         transaction_handler = self.class_to_handler[type(data).__name__]
         transaction = transaction_handler(data, slot, transform)
 
+        # print("~~~build_transaction~~~")
         # for x in transaction:
         #     print(x)
 
@@ -894,9 +895,11 @@ class Builder:
         # bloodline
         transaction.append([_type, "Bloodline", None, data.bloodline, self.character.bloodline, None])
 
-        if self.character.jail.attribute_switch:
-            # twisted jail - also handles attributes for blood code
-            self.handle_attribute_switch(data, self.character.jail, self.character.jail, transaction)
+        if self.character.jail.attribute_switch \
+                or self.character.weapons["Weapon_1"].attributes_regalia \
+                or self.character.weapons["Weapon_2"].attributes_regalia:
+            # twisted jail & regalia weapons - also handles attributes for blood code
+            self.handle_attribute_change(data, self.character.jail, None, None, transaction)
         else:
             # attributes
             for attr, val in data.attributes.items():
@@ -989,11 +992,18 @@ class Builder:
         transaction = []
 
         _type = type(data).__name__
+        if (data.name == self.character.weapons[slot].name) and (transform == self.character.transform[slot]):
+            # avoid replacing with itself (when name and transform are the same)
+            return []
 
         transform_legal, transform_slot, stylesheet, transform_widget, selected, equipped, other_equipped = self.handle_weapon_transform(data, slot, transform)
         # add red border to transform button on invalid transform
         if transform_legal != self.character.legal[transform_slot]:
             transaction.append([_type, "Stylesheet", (transform_slot, transform_legal), stylesheet, transform_widget.styleSheet(), transform_widget])
+
+        # regalia weapons
+        if data.attributes_regalia != self.character.weapons[slot].attributes_regalia:
+            self.handle_attribute_change(self.character.blood_code, self.character.jail, data, slot, transaction)
 
         # burden
         for attr, val in selected["Burden"].items():
@@ -1249,7 +1259,8 @@ class Builder:
             return []
 
         # twisted jail
-        self.handle_attribute_switch(self.character.blood_code, data, equipped, transaction)
+        if data.attribute_switch != equipped.attribute_switch:
+            self.handle_attribute_change(self.character.blood_code, data, None, None, transaction)
 
         # burden
         for attr, val in data.burden.items():
@@ -1289,44 +1300,111 @@ class Builder:
 
         return transaction
 
-    def handle_attribute_switch(self, blood_code_data, jail_data, jail_equipped, transaction):
-        blood_code_changed = self.character.blood_code.name != blood_code_data.name
+    def handle_attribute_change(self, blood_code_data, jail_data, weapon_data, weapon_slot, transaction):
+        """
+        Some effects require attributes to be re-calculated from scratch.
+        Reset is needed if:
+        - changing Blood Code (only while Tainted Jail or Regalia Weapon is equipped, otherwise not needed)
+        - changing or un-equipping Tainted Jail
+        - changing or un-equipping Regalia Weapon
 
-        # reset needed if changing or un-equipping old tainted jail
-        # or if changing blood code
-        if jail_equipped.attribute_switch != jail_data.attribute_switch or blood_code_changed:
-            self.handle_attribute_reset(blood_code_data, transaction)
+        IMPORTANT: calculations have to be done in very specific order:
+        1) base attribute values from Blood Code
+        2) attribute switch from Tainted Jail
+        3) attribute bonus from Regalia Weapons
+        4) attribute bonus from Boosters
+
+        :param blood_code_data: BloodCode
+        :param jail_data:  Jail
+        :param weapon_data: Weapon - if equipping new weapon, only for build_weapon_transaction()
+        :param weapon_slot: string - if equipping new weapon, only for build_weapon_transaction()
+        :param transaction: list
+        :return:
+        """
+        merge_needed = False
+
+        attribute_increases = self.handle_attribute_reset(blood_code_data, weapon_data, weapon_slot, transaction)
+
+        self.reset_attribute_switch_stylesheets(transaction)
 
         if jail_data.attribute_switch:
-            self.handle_attribute_switch_helper(blood_code_data, jail_data, transaction)
+            self.handle_attribute_switch(blood_code_data, jail_data, transaction)
+            # have to merge transactions before Regalia, to know if we are under or above 35
+            self.merge_attribute_transactions(transaction)
 
-            # merge attribute transactions
-            idx_to_remove = []
-            merged_transactions = dict()
+        if "Regalia" in attribute_increases:
+            merge_needed = True
+
+            tx_to_append = []
             for idx, tx in enumerate(transaction):
                 if tx[1] == "Attributes":
-                    # merge transactions of same type
-                    idx_to_remove.append(idx)
-
                     attr = tx[2]
                     val = tx[3]
-                    if attr in merged_transactions:
-                        merged_transactions[attr][3] += val
-                    else:
-                        merged_transactions[attr] = tx
+                    old_val = tx[4]
 
-            for idx in reversed(idx_to_remove):
-                # remove transactions that are included in the merged transaction
-                transaction.pop(idx)
+                    regalia_val = attribute_increases["Regalia"].get(attr, 0)
+                    if regalia_val:
+                        base_val = val + old_val
+                        new_val = base_val + regalia_val
 
-            for attr, tx in reversed(merged_transactions.items()):
-                # Reversed for easier troubleshooting order
-                # Attributes need to be handled before Burden, otherwise Burden bar will not be accurate
-                transaction.insert(0, tx)
+                        if base_val >= REGALIA_ATTR_MAX_35:
+                            # do not increase
+                            new_val = 0
+                        elif new_val <= REGALIA_ATTR_MAX_35:
+                            # increase by full regalia value
+                            new_val = regalia_val
+                        else:
+                            # increase by X (remove excess above 35)
+                            new_val = REGALIA_ATTR_MAX_35 - base_val
 
-    def handle_attribute_reset(self, blood_code_data, transaction):
-        # prepare to re-apply attribute boosters and Guidance weapons
-        attribute_increases = dict()
+                        # old value and widget don't matter, they will be taken from first transaction for this attr
+                        tx_to_append.append(["Regalia", "Attributes", attr, new_val, 0, None])
+
+            for tx in tx_to_append:
+                transaction.append(tx)
+
+        if "Boosters" in attribute_increases:
+            merge_needed = True
+
+            for attr, val in attribute_increases["Boosters"].items():
+                # old value and widget don't matter, they will be taken from first transaction for this attr
+                transaction.append(["Jail", "Attributes", attr, val, 0, None])
+
+        if merge_needed:
+            self.merge_attribute_transactions(transaction)
+
+    def merge_attribute_transactions(self, transaction):
+        idx_to_remove = []
+        merged_transactions = dict()
+        for idx, tx in enumerate(transaction):
+            if tx[1] == "Attributes":
+                # merge transactions of same type
+                idx_to_remove.append(idx)
+
+                attr = tx[2]
+                val = tx[3]
+                if attr in merged_transactions:
+                    merged_transactions[attr][3] += val
+                else:
+                    merged_transactions[attr] = tx
+
+        for idx in reversed(idx_to_remove):
+            # remove transactions that are included in the merged transaction
+            transaction.pop(idx)
+
+        for attr, tx in reversed(merged_transactions.items()):
+            # Reversed for easier troubleshooting order
+            # Attributes need to be handled before Burden, otherwise Burden bar will not be accurate
+            transaction.insert(0, tx)
+
+    def handle_attribute_reset(self, blood_code_data, weapon_data, weapon_slot, transaction):
+        # prepare to re-apply attribute boosters and regalia weapons
+        attribute_increases = {
+            "Boosters": dict(),
+            "Regalia": dict()
+        }
+
+        # boosters
         for booster in list(self.character.boosters.values()):
             booster_effects = self.booster_effects.get(booster.name, [])
             for effect in booster_effects:
@@ -1335,21 +1413,46 @@ class Builder:
                 if booster_fun == Builder.attribute_booster:
                     attr = arguments[0]
                     val = arguments[1]
-                    attribute_increases[attr] = val
+                    if attr in attribute_increases["Boosters"]:
+                        attribute_increases["Boosters"][attr] += val
+                    else:
+                        attribute_increases["Boosters"][attr] = val
 
-        # fetch from blood code because switch does not include attribute boosters or Guidance weapons
+        # regalia
+        slot = "Weapon_1"
+        if weapon_data:
+            slot = weapon_slot
+            main_slot_regalia = weapon_data.attributes_regalia
+        else:
+            main_slot_regalia = self.character.weapons[slot].attributes_regalia
+
+        other_slot = "Weapon_2" if slot == "Weapon_1" else "Weapon_1"
+        other_slot_regalia = self.character.weapons[other_slot].attributes_regalia
+
+        for attr in other_slot_regalia:
+            attribute_increases["Regalia"][attr] = REGALIA_ATTR_BONUS
+
+        for attr in main_slot_regalia:
+            if attr in attribute_increases["Regalia"]:
+                attribute_increases["Regalia"][attr] += REGALIA_ATTR_BONUS
+            else:
+                attribute_increases["Regalia"][attr] = REGALIA_ATTR_BONUS
+
+        # fetch from blood code because switch does not include attribute boosters or regalia weapons
         attributes = list(blood_code_data.attributes.items())
 
         for attr, val in attributes:
             old_value = self.character.attributes[attr]
             attr_widget = self.char_to_widget_mapping["Attribute_" + attr]
-            new_val = val - old_value + attribute_increases.get(attr, 0)
+            new_val = val - old_value
             transaction.append(["Jail", "Attributes", attr, new_val, old_value, attr_widget])
 
-    def handle_attribute_switch_helper(self, blood_code_data, jail_data, transaction):
+        return attribute_increases
+
+    def handle_attribute_switch(self, blood_code_data, jail_data, transaction):
         switch_attr = jail_data.attribute_switch
 
-        # fetch from blood code because switch does not include attribute boosters or Guidance weapons
+        # fetch from blood code because switch does not include attribute boosters or regalia weapons
         attributes = list(blood_code_data.attributes.items())
         highest_val = max(attributes, key=lambda x: x[1])
         # find highest attributes, do not consider the jail switch attribute as highest
@@ -1357,12 +1460,16 @@ class Builder:
 
         switch_attr_set = False
         for attr, val in highest_attrs:
+            old_value_switch_attr = blood_code_data.attributes[switch_attr]
+            if old_value_switch_attr == val:
+                # do not swap attributes of equal value
+                return
+
             # if multiple attrs are tied for the highest value, divide the difference between them (rounded up)
             # e.g. Valentin 33 str 33 dex 16 will and switching to Willpower = 25 str 25 dex 33 will
             # because 33 - 16 = 17
             # 17 / 2 = 8.5
             # 16 + 8.5 = 24.5 = 25 (rounded up)
-            old_value_switch_attr = blood_code_data.attributes[switch_attr]
             if len(highest_attrs) > 1:
                 val_dec = ceil((old_value_switch_attr - val) / len(highest_attrs))
             else:
@@ -1372,12 +1479,32 @@ class Builder:
             attr_widget_dec = self.char_to_widget_mapping["Attribute_" + attr]
             transaction.append(["Jail", "Attributes", attr, val_dec, val, attr_widget_dec])
 
+            # stylesheet
+            attr_widget_dec_icon = self.char_to_widget_mapping["Attribute_" + attr + "_Icon"]
+            stylesheet = self.attribute_switch_stylesheet(attr_widget_dec_icon.objectName(), "Decrease")
+            # key is none because it doesn't change legal value
+            transaction.append(["Jail", "Stylesheet", None, stylesheet, attr_widget_dec_icon.styleSheet(), attr_widget_dec_icon])
+
             # set increased attr (only once, if multiple highest attributes)
             if not switch_attr_set:
                 switch_attr_set = True
                 val_inc = val - old_value_switch_attr
                 attr_widget_inc = self.char_to_widget_mapping["Attribute_" + switch_attr]
                 transaction.append(["Jail", "Attributes", switch_attr, val_inc, old_value_switch_attr, attr_widget_inc])
+
+                # stylesheet
+                attr_widget_inc_icon = self.char_to_widget_mapping["Attribute_" + switch_attr + "_Icon"]
+                stylesheet = self.attribute_switch_stylesheet(attr_widget_inc_icon.objectName(), "Increase")
+                # key is none because it doesn't change legal value
+                transaction.append(["Jail", "Stylesheet", None, stylesheet, attr_widget_inc_icon.styleSheet(), attr_widget_inc_icon])
+
+    def reset_attribute_switch_stylesheets(self, transaction):
+        for attr in self.character.attributes.keys():
+            widget = self.char_to_widget_mapping["Attribute_" + attr + "_Icon"]
+            stylesheet = self.attribute_switch_stylesheet(widget.objectName(), "Default")
+
+            # key is none because it doesn't change legal value
+            transaction.append(["Jail", "Stylesheet", None, stylesheet, widget.styleSheet(), widget])
 
     def build_defensive_transaction(self, data, slot="", transform=""):
         #print("defensive")
@@ -1760,6 +1887,13 @@ class Builder:
                     #{0}:hover {{ border: 1px solid #c2c2c2; }}
                 """.format(slot)
 
+    def attribute_switch_stylesheet(self, slot, switch_status):
+        if switch_status == "Default":
+            return "#" + slot + "{ color: #b6a98d; /*light brown*/ }"
+        elif switch_status == "Decrease":
+            return "#" + slot + "{ color: #c77277; /*light red*/ }"
+        elif switch_status == "Increase":
+            return "#" + slot + "{ color: #7ac5d5; /*light blue*/ }"
 
 class MainWindow(QMainWindow, builder_ui.Ui_MainWindow):
     def __init__(self, parent=None):

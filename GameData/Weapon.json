@@ -4714,7 +4714,7 @@
     },
     {
         "Name": "Regalia of Harmony: Integrity",
-        "Description": "A one-handed sword born from the bond between Lyle and the Great Hero. Woven within is the pathos of past memories with Lyle, who fought alongside his fellow comrades to seize the future.\n\nRequires Dexterity, Mind, and Fortitude. Equipping it increases your attributes. <font color=\"red\">NOT IMPLEMENTED</font>\n\nStrong attacks deliver a swift series of slashes. Charged strong attacks deliver a powerful downward slash after stepping forward.\n\nMidair strong attacks execute a falling thrust.",
+        "Description": "A one-handed sword born from the bond between Lyle and the Great Hero. Woven within is the pathos of past memories with Lyle, who fought alongside his fellow comrades to seize the future.\n\nRequires Dexterity, Mind, and Fortitude. Equipping it increases your attributes.\n\nStrong attacks deliver a swift series of slashes. Charged strong attacks deliver a powerful downward slash after stepping forward.\n\nMidair strong attacks execute a falling thrust.",
         "Type": "SingleSword",
         "Transforms": [
             {
@@ -4736,6 +4736,11 @@
                 },
                 "Scaling": "TODO"
             }
+        ],
+		"RegaliaAttrs": [
+			"Dexterity",
+			"Mind",
+			"Fortitude"
         ]
     },
     {
@@ -9453,7 +9458,7 @@
     },
     {
         "Name": "Regalia of Harmony: Unity",
-        "Description": "A two-handed sword born from the bond between Jos\u00e9e and the Great Hero. Woven within is the pathos of past memories with Jos\u00e9e, who lived to ensure the connections she made with others would never fade.\n\nRequires Strength, Mind, and Vitality. Equipping it increases your attributes. <font color=\"red\">NOT IMPLEMENTED</font>\n\nStrong attacks unleash a two-hit combo following a forward lunge.",
+        "Description": "A two-handed sword born from the bond between Jos\u00e9e and the Great Hero. Woven within is the pathos of past memories with Jos\u00e9e, who lived to ensure the connections she made with others would never fade.\n\nRequires Strength, Mind, and Vitality. Equipping it increases your attributes.\n\nStrong attacks unleash a two-hit combo following a forward lunge.",
         "Type": "GreatSword",
         "Transforms": [
             {
@@ -9475,6 +9480,11 @@
                 },
                 "Scaling": "TODO"
             }
+        ],
+		"RegaliaAttrs": [
+			"Strength",
+			"Mind",
+			"Vitality"
         ]
     },
     {
@@ -11451,7 +11461,7 @@
     },
     {
         "Name": "Regalia of Harmony: Guidance",
-        "Description": "Twin blades born from the bond between Noah and the Great Hero. Woven within is the pathos of past memories with Noah, who devoted his life to protecting the bonds shared with his companions.\n\nRequires Strength, Dexterity, and Willpower. Equipping it increases your attributes. <font color=\"red\">NOT IMPLEMENTED</font>\n\nStrong attacks thrust forward with both blades in unison.\n\nMidair weak attacks can combo into a midair strong attack.\n\nMidair strong attacks perform a spinning downward slash.",
+        "Description": "Twin blades born from the bond between Noah and the Great Hero. Woven within is the pathos of past memories with Noah, who devoted his life to protecting the bonds shared with his companions.\n\nRequires Strength, Dexterity, and Willpower. Equipping it increases your attributes.\n\nStrong attacks thrust forward with both blades in unison.\n\nMidair weak attacks can combo into a midair strong attack.\n\nMidair strong attacks perform a spinning downward slash.",
         "Type": "DualSword",
         "Transforms": [
             {
@@ -11473,6 +11483,11 @@
                 },
                 "Scaling": "TODO"
             }
+        ],
+		"RegaliaAttrs": [
+			"Strength",
+			"Dexterity",
+			"Willpower"
         ]
     },
     {
@@ -15367,7 +15382,7 @@
     },
     {
         "Name": "Regalia of Harmony: Compassion",
-        "Description": "A bayonet born from the bond between Holly and the Great Hero. Woven within is the pathos of past memories with Holly, who continued to pray for the world to be filled with happiness.\n\nRequires Dexterity, Willpower, and Fortitude. Equipping it increases your attributes. <font color=\"red\">NOT IMPLEMENTED</font>\n\nFeatures a forma-rifle firing mechanism. Strong attacks consume rifle ammo to fire long-range light projectiles imbued with ice.\n\nPress and hold strong attack to reload manually.",
+        "Description": "A bayonet born from the bond between Holly and the Great Hero. Woven within is the pathos of past memories with Holly, who continued to pray for the world to be filled with happiness.\n\nRequires Dexterity, Willpower, and Fortitude. Equipping it increases your attributes.\n\nFeatures a forma-rifle firing mechanism. Strong attacks consume rifle ammo to fire long-range light projectiles imbued with ice.\n\nPress and hold strong attack to reload manually.",
         "Type": "Bayonet",
         "Transforms": [
             {
@@ -15389,6 +15404,11 @@
                 },
                 "Scaling": "TODO"
             }
+        ],
+		"RegaliaAttrs": [
+			"Dexterity",
+			"Willpower",
+			"Fortitude"
         ]
     },
     {
@@ -20669,7 +20689,7 @@
     },
     {
         "Name": "Regalia of Harmony: Reform",
-        "Description": "A halberd born from the bond between Zenon and the Great Hero. Woven within is the pathos of past memories with Zenon, who continued to go against the world so that he could see a future full of hope.\n\nRequires Strength, Dexterity, and Vitality. Equipping it increases your attributes. <font color=\"red\">NOT IMPLEMENTED</font>\n\nStrong attacks deliver a spinning upward slash. Charged strong attacks consume ichor to unleash a blood-element magic forma attack.",
+        "Description": "A halberd born from the bond between Zenon and the Great Hero. Woven within is the pathos of past memories with Zenon, who continued to go against the world so that he could see a future full of hope.\n\nRequires Strength, Dexterity, and Vitality. Equipping it increases your attributes.\n\nStrong attacks deliver a spinning upward slash. Charged strong attacks consume ichor to unleash a blood-element magic forma attack.",
         "Type": "Halberd",
         "Transforms": [
             {
@@ -20691,6 +20711,11 @@
                 },
                 "Scaling": "TODO"
             }
+        ],
+		"RegaliaAttrs": [
+			"Strength",
+			"Dexterity",
+			"Vitality"
         ]
     },
     {
@@ -26989,7 +27014,7 @@
     },
     {
         "Name": "Regalia of Harmony: Instruction",
-        "Description": "Floating swords born from the bond between Valentin and the Great Hero. Woven within is the pathos of past memories with Valentin, who staked everything to atone to his friends.\n\nRequires Mind, Willpower, and Fortitude. Equipping it increases your attributes. <font color=\"red\">NOT IMPLEMENTED</font>\n\nStrong attacks deliver a long-range jumping kick.\n\nMidair weak attacks can combo into a midair strong attack.\n\nMidair strong attacks sharply descend while delivering a kick.",
+        "Description": "Floating swords born from the bond between Valentin and the Great Hero. Woven within is the pathos of past memories with Valentin, who staked everything to atone to his friends.\n\nRequires Mind, Willpower, and Fortitude. Equipping it increases your attributes.\n\nStrong attacks deliver a long-range jumping kick.\n\nMidair weak attacks can combo into a midair strong attack.\n\nMidair strong attacks sharply descend while delivering a kick.",
         "Type": "RuneBlade",
         "Transforms": [
             {
@@ -27011,6 +27036,11 @@
                 },
                 "Scaling": "TODO"
             }
+        ],
+		"RegaliaAttrs": [
+			"Mind",
+			"Willpower",
+			"Fortitude"
         ]
     }
 ]

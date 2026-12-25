@@ -82,6 +82,7 @@ class Weapon:
                 "Scaling": "TODO"
             }
         }
+        self.attributes_regalia = []
         self.favorite = False
 
         if not doc:
@@ -97,6 +98,7 @@ class Weapon:
             key = transform["Name"]
             self.transforms[key] = transform
             self.transforms[key].pop("Name")
+        self.attributes_regalia = doc.get("RegaliaAttrs", [])
 
     def get_hover_text(self, detailed=True):
         text = """<body><h2><p align="center">{0}</p></h2>""".format(self.name)

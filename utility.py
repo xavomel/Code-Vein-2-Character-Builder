@@ -1,6 +1,10 @@
 import json
 
 
+REGALIA_ATTR_BONUS = 8
+REGALIA_ATTR_MAX_35 = 35
+
+
 def escape_filename(filename):
     # replace : with 2 underscores
     # replace " " with 1 underscore
